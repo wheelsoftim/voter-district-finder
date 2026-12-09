@@ -1,0 +1,7 @@
+name = "voter-district-finder"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+routes = [
+  { pattern = "wheelsoftim.com/vote*", zone_name = "wheelsoftim.com" },
+  { pattern = "www.wheelsoftim.com/vote*", zone_name = "wheelsoftim.com" }
+]
