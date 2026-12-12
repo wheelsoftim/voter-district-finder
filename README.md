@@ -33,6 +33,9 @@ Static table of seat holders as of **December 7, 2026**, sourced from official g
 - `src/worker.js` — Cloudflare Worker router, geocoding suggest, spatial district lookup, and simplified GeoJSON boundary proxy
 - `src/officials.js` — Static seat-holder roster (as of December 7, 2026)
 - `src/page.js` — Mobile-first HTML/CSS/JS frontend with Leaflet + OpenStreetMap (no API keys)
+- `src/config.js` — One config file: app name, base path, brand, and the apps list for the shared header bar
+- `src/shared/bar.js` — Shared `<wot-bar>` header (copy of wheelsoftim-site's `assets/wot-bar.js`; plain ES module, Shadow DOM, no framework)
+- `test/bar.test.mjs` — Header bar tests (`node test/bar.test.mjs`)
 - `wrangler.toml` — Routes `wheelsoftim.com/vote*`
 
 ## Local development & testing

@@ -7,8 +7,8 @@ export const HTML = String.raw`<!doctype html>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--bg:#f3f1ea;--card:#fffdf8;--ink:#15202b;--mut:#5b6773;--line:#e1dcd0;--acc:#1e5a8a;--acc2:#e7f0f8;--gold:#9a6b12;--goldbg:#fdf4dc;--shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(15,28,42,.08)}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#17222e;--ink:#eaf0f6;--mut:#97a6b5;--line:#263545;--acc:#5aa4e0;--acc2:#192e42;--gold:#e5b84b;--goldbg:#2a2312;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}}
+:root{--bg:#f3f1ea;--card:#fffdf8;--ink:#15202b;--mut:#5b6773;--line:#e1dcd0;--acc:#1e5a8a;--acc2:#e7f0f8;--gold:#9a6b12;--goldbg:#fdf4dc;--shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(15,28,42,.08);--surface:var(--card);--text:var(--ink);--border:var(--line)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#17222e;--ink:#eaf0f6;--mut:#97a6b5;--line:#263545;--acc:#5aa4e0;--acc2:#192e42;--gold:#e5b84b;--goldbg:#2a2312;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--surface:var(--card);--text:var(--ink);--border:var(--line)}}
 *{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:600px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px 48px}
 h1{font:700 2rem/1.1 Fraunces,Georgia,serif;margin:8px 0 6px;letter-spacing:-.01em}
@@ -56,7 +56,7 @@ h2{font:600 1.12rem/1.25 Fraunces,Georgia,serif;margin:0}
 .foot{color:var(--mut);font-size:.8rem;margin-top:18px;text-align:center;line-height:1.55}.foot a{color:inherit}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--acc2),var(--line));background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
 [hidden]{display:none!important}
-</style></head><body><main>
+</style></head><body><wot-bar></wot-bar><script type="module" src="/vote/shared/bar.js"></script><main>
 <span class="chip">🗳️ Alaska · Anchorage · Mat-Su · Statewide (2022 Districts)</span>
 <h1>Who represents my address?</h1>
 <p class="sub">Enter your Alaska street address to see your voting districts, election precinct, district map, and current officeholders with official contact links.</p>
@@ -88,7 +88,7 @@ h2{font:600 1.12rem/1.25 Fraunces,Georgia,serif;margin:0}
  <div class="asof" id="asof"></div>
 </section>
 
-<p class="foot"><b>For informational purposes only.</b> District lines and officeholders come from public GIS and official government rosters that may lag recent changes. Always confirm your ballot, precinct, and registration with the <a href="https://www.elections.alaska.gov/" target="_blank" rel="noopener">Alaska Division of Elections</a>.<br><br>No address queries are stored or logged on our servers. · A <a href="https://wheelsoftim.com/apps/#web-apps">Wheels of Tim</a> project · Also try the <a href="/trash">Anchorage Trash Tracker</a></p>
+<p class="foot"><b>For informational purposes only.</b> District lines and officeholders come from public GIS and official government rosters that may lag recent changes. Always confirm your ballot, precinct, and registration with the <a href="https://www.elections.alaska.gov/" target="_blank" rel="noopener">Alaska Division of Elections</a>.<br><br>No address queries are stored or logged on our servers. · A <a href="https://wheelsoftim.com/apps/#web-apps">Wheels of Tim</a> project</p>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
