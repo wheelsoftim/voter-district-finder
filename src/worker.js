@@ -2,6 +2,12 @@
 // Stateless address lookup -> Alaska State House, State Senate, Local Assembly, U.S. Congress, and Governor.
 import { HTML } from "./page.js";
 import { AS_OF, AS_OF_LABEL, SOURCES, STATEWIDE, AK_HOUSE, AK_SENATE, MOA_ASSEMBLY, MSB_ASSEMBLY } from "./officials.js";
+// Shared header bar + its config, served as plain JS under /vote (no cross-site
+// dependency, so forks work on their own). `with { type: "text" }` imports the
+// file text — `?raw` / `?text` and [[rules]] do not work for .js files in
+// wrangler 4 (verified with wrangler dev 4.173.1: both fail the build).
+import barJS from "./shared/bar.js" with { type: "text" };
+import configJS from "./config.js" with { type: "text" };
 
 const MOA = "https://services2.arcgis.com/Ce3DhLRthdwbHlfF/arcgis/rest/services";
 const MSB = "https://maps.matsugov.us/map/rest/services/OpenData";
@@ -308,6 +314,16 @@ export default {
       if (path === "/vote/icon.svg") {
         return new Response(ICON, {
           headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }
+        });
+      }
+      if (path === "/vote/shared/bar.js") {
+        return new Response(barJS, {
+          headers: { "content-type": "text/javascript;charset=utf-8", "cache-control": "public, max-age=3600" }
+        });
+      }
+      if (path === "/vote/config.js") {
+        return new Response(configJS, {
+          headers: { "content-type": "text/javascript;charset=utf-8", "cache-control": "public, max-age=3600" }
         });
       }
       if (path === "/vote/api/suggest") {
