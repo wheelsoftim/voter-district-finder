@@ -21,25 +21,54 @@ Mobile-first Cloudflare Worker at **`wheelsoftim.com/vote`** that lets Alaska re
 - **Mat-Su Borough Assembly Districts (Districts 1–7)**:
   - `https://maps.matsugov.us/map/rest/services/OpenData/Administrative_AssemblyDistricts/FeatureServer/0`
 
-### Officeholders (`src/officials.js`)
-Static table of seat holders as of **December 7, 2026**, sourced from official government directories:
-- Alaska State House & Senate (34th Alaska Legislature, 2025–2026): `https://www.akleg.gov/`
-- Municipality of Anchorage Assembly: `https://www.muni.org/departments/assembly/members_leadership/index.php`
-- Mat-Su Borough Assembly: `https://www.matsugov.us/assembly`
-- Governor of Alaska: `https://gov.alaska.gov/`
-- U.S. House (Alaska At-Large) & U.S. Senate: `https://begich.house.gov/`, `https://www.murkowski.senate.gov/`, `https://www.sullivan.senate.gov/`
+### Officeholders: weekly self-check (`src/refresh.js`)
+`src/officials.js` is only the **starting copy** (as of December 8, 2026). Every Sunday 12:00 UTC a cron job (`scheduled()` in the Worker) re-reads the official sources, checks the result, and stores it in Workers KV with a `lastValidated` and `lastChanged` date:
+
+| Seat | Source | How it is checked |
+|---|---|---|
+| Alaska House (40) and Senate (20) | `akleg.gov/house.php`, `akleg.gov/senate.php` | Parsed. Must find exactly 40 / 20 members, every district filled once, valid phone, `@akleg.gov` e-mail, https `akleg.gov` links. No more than `maxLegislatorChanges` (5) seats may change at once, unless the Legislature number goes up (new Legislature in January). |
+| Anchorage Assembly (12) | MOA's own Assembly GIS layer plus the muni.org member catalogue | Parsed. 6 districts, 12 distinct seats, `@anchorageak.gov` e-mails, muni.org links, at most `maxMoaChanges` (4) names changed. |
+| Mat-Su Borough Assembly, Governor | `matsugov.us/assembly`, `gov.alaska.gov` | Not parsed. The page must still show every name we publish; if one is missing it is flagged in `/api/health` for a person to update. |
+| U.S. House and Senate | `src/officials.js` | Updated by hand (not part of the weekly check). |
+
+**If a check fails, the last good data stays live** and the page keeps the older date. The page shows "Last validated MM/DD/YYYY"; after 21 days without a good check it says "Could not re-verify since MM/DD/YYYY". `GET /vote/api/health` returns the dates, every source's result, and anything needing review.
+
+Tests: `npm test` (Node 20+, no dependencies; real page structure is mimicked with fixtures and a fake KV).
 
 ## Files
-- `src/worker.js` — Cloudflare Worker router, geocoding suggest, spatial district lookup, and simplified GeoJSON boundary proxy
-- `src/officials.js` — Static seat-holder roster (as of December 7, 2026)
+- `src/config.js` — everything that differs between copies: name, base path, header-bar apps, source URLs, limits, telemetry
+- `src/worker.js` — Cloudflare Worker router, geocoding suggest, spatial district lookup, GeoJSON boundary proxy, `scheduled()` cron
+- `src/refresh.js` — weekly parsers, sanity checks, KV storage, health
+- `src/officials.js` — starting seat-holder roster (as of December 8, 2026)
 - `src/page.js` — Mobile-first HTML/CSS/JS frontend with Leaflet + OpenStreetMap (no API keys)
-- `wrangler.toml` — Routes `wheelsoftim.com/vote*`
+- `src/shared/bar.js` — the `<wot-bar>` header web component (no dependencies; hide it with `brand.show = false`)
+- `test/refresh.test.mjs` — tests
+- `wrangler.toml` — deploys to `*.workers.dev`; the custom-domain route is a commented example
+
+## Deploy your own
+1. Fork or clone this repo, then `npm install -g wrangler` (or use `npx wrangler`).
+2. `npx wrangler login` (free Cloudflare account).
+3. `npx wrangler kv namespace create OFFICIALS_KV`, paste the printed `id` into `wrangler.toml` (remove the `#` signs on those three lines).
+4. `npx wrangler deploy`. It prints your `*.workers.dev` address. Open `/vote`.
+5. Edit `src/config.js` to change what you need:
+
+| To change | Edit in `src/config.js` |
+|---|---|
+| URL path (`/vote`) | `basePath` (and the `routes` example in `wrangler.toml`) |
+| Name shown on the app | `appName`, `shortName` |
+| Header bar | `brand` (`show: false` hides it) and `apps` |
+| How many name changes the weekly check allows | `maxLegislatorChanges`, `maxMoaChanges` |
+| Anonymous usage hello | `telemetry` (see below) |
+
+## Anonymous usage counter (on by default, easy to turn off)
+Once a week the cron sends **one** small message to the author's collector at `wheelsoftim.com/hello`: the **app name, the version, and the hostname your copy runs on**. Nothing else: no addresses, searches, visitors or IP addresses are sent or stored. It only exists so the author can see roughly how many copies are running. **To turn it off, set `telemetry: false` in `src/config.js`** (or point `telemetryUrl` at your own collector). Hostnames are learned from the page being served, never from visitors.
 
 ## Local development & testing
 ```bash
+npm test
 npx wrangler dev
 ```
-Then open `http://localhost:8787/vote` (or `http://localhost:8787/`, which redirects to `/vote`).
+Then open `http://localhost:8787/vote` (or `http://localhost:8787/`, which redirects to `/vote`). To try the weekly check locally, add a `[[kv_namespaces]]` block, run `npx wrangler dev --test-scheduled`, and open `http://localhost:8787/cdn-cgi/handler/scheduled`.
 
 ## Privacy & Disclaimer
 - No API keys required. No address queries are stored or logged on the server.

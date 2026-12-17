@@ -1,7 +1,15 @@
 // Alaska Voter District Finder — served at wheelsoftim.com/vote
 // Stateless address lookup -> Alaska State House, State Senate, Local Assembly, U.S. Congress, and Governor.
-import { HTML } from "./page.js";
-import { AS_OF, AS_OF_LABEL, SOURCES, STATEWIDE, AK_HOUSE, AK_SENATE, MOA_ASSEMBLY, MSB_ASSEMBLY } from "./officials.js";
+import { config } from "./config.js";
+import { renderPage } from "./page.js";
+import { SOURCES, STATEWIDE } from "./officials.js";
+import { loadState, runWeeklyRefresh, getHealth, isStale, formatMMDDYYYY, HOST_KEY } from "./refresh.js";
+import barJS from "./shared/bar.js" with { type: "text" };
+import configJS from "./config.js" with { type: "text" };
+
+const BASE = !config.basePath || config.basePath === "/" ? "" : "/" + String(config.basePath).replace(/^\/+|\/+$/g, "");
+const HOME = BASE || "/";
+const PAGE = renderPage(config);
 
 const MOA = "https://services2.arcgis.com/Ce3DhLRthdwbHlfF/arcgis/rest/services";
 const MSB = "https://maps.matsugov.us/map/rest/services/OpenData";
@@ -105,7 +113,8 @@ function inAlaska(lat, lng) {
   return lat >= 51 && lat <= 72 && ((lng >= -180 && lng <= -129) || (lng >= 172 && lng <= 180));
 }
 
-async function lookup(lat, lng) {
+async function lookup(lat, lng, off) {
+  const { house: AK_HOUSE, senate: AK_SENATE, moa: MOA_ASSEMBLY, msb: MSB_ASSEMBLY } = off;
   if (!inAlaska(lat, lng)) {
     return { error: "Coordinates are outside Alaska." };
   }
@@ -165,8 +174,10 @@ async function lookup(lat, lng) {
   }
 
   return {
-    asOf: AS_OF,
-    asOfLabel: AS_OF_LABEL,
+    asOf: off.lastValidated,
+    asOfLabel: formatMMDDYYYY(off.lastValidated),
+    stale: isStale(off.lastValidated, config),
+    legislature: off.legislature,
     sources: SOURCES,
     precinct,
     districts: {
@@ -280,44 +291,63 @@ async function boundary(type, id) {
 }
 
 // ---------- router ----------
+// Remember this deployment's hostname (never a visitor's address) so the weekly hello can name the site.
+let hostNoted = "";
+async function noteHost(env, host) {
+  if (!env?.OFFICIALS_KV || hostNoted === host || /^(localhost|127\.|\[)/.test(host)) return;
+  hostNoted = host;
+  try {
+    if ((await env.OFFICIALS_KV.get(HOST_KEY)) !== host) await env.OFFICIALS_KV.put(HOST_KEY, host);
+  } catch {
+    // best effort
+  }
+}
+
+const textResponse = (body, type) =>
+  new Response(body, { headers: { "content-type": `${type};charset=utf-8`, "cache-control": "public, max-age=300" } });
+
 export default {
-  async fetch(req) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
     const path = u.pathname.replace(/\/+$/, "") || "/";
     const q = Object.fromEntries(u.searchParams);
 
     try {
-      if (path === "/") return Response.redirect(new URL("/vote", req.url).toString(), 302);
-      if (path === "/vote") {
-        return new Response(HTML, {
-          headers: { "content-type": "text/html;charset=utf-8", "cache-control": "public, max-age=300" }
-        });
+      if (BASE && path === "/") return Response.redirect(new URL(HOME, req.url).toString(), 302);
+      if (path === HOME) {
+        if (ctx?.waitUntil) ctx.waitUntil(noteHost(env, u.hostname));
+        return textResponse(PAGE, "text/html");
       }
-      if (path === "/vote/manifest.json") {
+      if (path === `${BASE}/manifest.json`) {
         return json({
-          name: "Alaska Voter District Finder",
-          short_name: "My Districts",
-          start_url: "/vote",
-          scope: "/vote",
+          name: config.appName,
+          short_name: config.shortName,
+          start_url: HOME,
+          scope: HOME,
           display: "standalone",
           background_color: "#0f1720",
           theme_color: "#0f1720",
-          icons: [{ src: "/vote/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }]
+          icons: [{ src: `${BASE}/icon.svg`, sizes: "any", type: "image/svg+xml", purpose: "any maskable" }]
         });
       }
-      if (path === "/vote/icon.svg") {
+      if (path === `${BASE}/icon.svg`) {
         return new Response(ICON, {
           headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400" }
         });
       }
-      if (path === "/vote/api/suggest") {
+      if (path === `${BASE}/shared/bar.js`) return textResponse(barJS, "text/javascript");
+      if (path === `${BASE}/config.js`) return textResponse(configJS, "text/javascript");
+      if (path === `${BASE}/api/health`) {
+        return json(await getHealth(config, env), 200, { "cache-control": "no-store" });
+      }
+      if (path === `${BASE}/api/suggest`) {
         return json(await suggest(q.q || ""), 200, { "cache-control": "public, max-age=3600" });
       }
-      if (path === "/vote/api/lookup") {
-        const res = await lookup(+q.lat, +q.lng);
+      if (path === `${BASE}/api/lookup`) {
+        const res = await lookup(+q.lat, +q.lng, await loadState(env));
         return json(res, res.error ? 400 : 200, res.error ? {} : { "cache-control": "public, max-age=3600" });
       }
-      if (path === "/vote/api/boundary") {
+      if (path === `${BASE}/api/boundary`) {
         const geo = await boundary(q.type || "", (q.id || "").toUpperCase());
         if (!geo) return json({ error: "bad request" }, 400);
         return json(geo, 200, { "cache-control": "public, max-age=86400" });
@@ -329,6 +359,11 @@ export default {
         502
       );
     }
+  },
+
+  // Weekly self-check (see wrangler.toml crons): refresh and validate officeholders, then the optional hello.
+  scheduled(_event, env, ctx) {
+    ctx.waitUntil(runWeeklyRefresh(config, env));
   }
 };
 

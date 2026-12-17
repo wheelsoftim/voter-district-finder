@@ -1,4 +1,4 @@
-export const HTML = String.raw`<!doctype html>
+const TEMPLATE = String.raw`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Alaska Voter District Finder</title>
 <meta name="description" content="Find your Alaska State House, State Senate, local Assembly, U.S. Congress, and Governor seat holders by address, with district outlines and official contact info.">
@@ -56,7 +56,7 @@ h2{font:600 1.12rem/1.25 Fraunces,Georgia,serif;margin:0}
 .foot{color:var(--mut);font-size:.8rem;margin-top:18px;text-align:center;line-height:1.55}.foot a{color:inherit}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--acc2),var(--line));background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
 [hidden]{display:none!important}
-</style></head><body><main>
+</style></head><body><wot-bar></wot-bar><main>
 <span class="chip">🗳️ Alaska · Anchorage · Mat-Su · Statewide (2022 Districts)</span>
 <h1>Who represents my address?</h1>
 <p class="sub">Enter your Alaska street address to see your voting districts, election precinct, district map, and current officeholders with official contact links.</p>
@@ -90,6 +90,7 @@ h2{font:600 1.12rem/1.25 Fraunces,Georgia,serif;margin:0}
 
 <p class="foot"><b>For informational purposes only.</b> District lines and officeholders come from public GIS and official government rosters that may lag recent changes. Always confirm your ballot, precinct, and registration with the <a href="https://www.elections.alaska.gov/" target="_blank" rel="noopener">Alaska Division of Elections</a>.<br><br>No address queries are stored or logged on our servers. · A <a href="https://wheelsoftim.com/apps/#web-apps">Wheels of Tim</a> project · Also try the <a href="/trash">Anchorage Trash Tracker</a></p>
 </main>
+<script type="module" src="/vote/shared/bar.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -220,7 +221,14 @@ function renderOffices(offices){
 
 function renderAsOf(data){
   const links=(data.sources||[]).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label)+'</a>').join(" · ");
-  $("#asof").innerHTML='<b>Seat holders as of '+esc(data.asOfLabel||data.asOf)+'</b> (34th Alaska Legislature, 2025–2026; 119th U.S. Congress). Newly elected state &amp; federal officials take office in January 2027.<br>Sources: '+links;
+  const label=esc(data.asOfLabel||data.asOf);
+  const status=data.stale
+    ? '<b>Could not re-verify since '+label+'.</b> The weekly check against official rosters is behind, so some names may be out of date.'
+    : '<b>Last validated '+label+'</b> against official rosters (weekly automatic check).';
+  const ord=n=>n+(["th","st","nd","rd"][(n%100>10&&n%100<14)?0:(n%10<4?n%10:0)]);
+  const leg=data.legislature?' Alaska Legislature: '+ord(data.legislature)+'.':'';
+  const soon=Date.now()<Date.UTC(2027,0,20)?' Newly elected state &amp; federal officials take office in January 2027.':'';
+  $("#asof").innerHTML=status+leg+' U.S. Congress members are updated by hand.'+soon+'<br>Sources: '+links;
 }
 
 // ---- map & district boundaries ----
@@ -278,3 +286,9 @@ document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("#sug").
 const saved=store.get("vdf1");
 if(saved&&saved.lat){$("#q").value=saved.label;$("#clr").hidden=false;pick=saved;resolve(saved)}
 </script></body></html>`;
+
+// The page is written for "/vote"; swap in the base path from config.js (use "" for the site root).
+export function renderPage(config) {
+  const base = !config.basePath || config.basePath === "/" ? "" : "/" + String(config.basePath).replace(/^\/+|\/+$/g, "");
+  return TEMPLATE.replaceAll("/vote/", `${base}/`);
+}

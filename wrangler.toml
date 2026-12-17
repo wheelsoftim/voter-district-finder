@@ -1,7 +1,20 @@
 name = "voter-district-finder"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
-routes = [
-  { pattern = "wheelsoftim.com/vote*", zone_name = "wheelsoftim.com" },
-  { pattern = "www.wheelsoftim.com/vote*", zone_name = "wheelsoftim.com" }
-]
+workers_dev = true
+
+# To serve on your own domain, uncomment and edit (and set basePath in src/config.js to match):
+# routes = [
+#   { pattern = "example.com/vote*", zone_name = "example.com" }
+# ]
+
+[triggers]
+# Weekly officeholder check: Sundays 12:00 UTC. (Cloudflare uses 1-7 or SUN-SAT, not 0.)
+crons = ["0 12 * * SUN"]
+
+# Stores the validated officeholder list. Create it once with:
+#   npx wrangler kv namespace create OFFICIALS_KV
+# then paste the id it prints below and remove the "#" signs.
+# [[kv_namespaces]]
+# binding = "OFFICIALS_KV"
+# id = "YOUR_KV_NAMESPACE_ID"
