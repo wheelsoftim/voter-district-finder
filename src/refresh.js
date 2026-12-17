@@ -114,6 +114,7 @@ export function validateChamber(parsed, chamber, prev, prevLegislature, config) 
   const legs = [...new Set(parsed.map((p) => p.legislature))];
   if (legs.length !== 1) errors.push(`mixed legislature numbers: ${legs.join(",")}`);
   const legislature = legs[0] || prevLegislature;
+  if (legs.length === 1 && legs[0] < prevLegislature) errors.push(`Legislature number ${legs[0]} is lower than the stored ${prevLegislature}`);
 
   for (const p of parsed) {
     const who = `${chamber} ${p.district}`;
@@ -229,9 +230,13 @@ export function buildMoa(gisJson, catalogueJson, prev, config) {
 // Pages we can't parse reliably: confirm every known name still appears on the official page.
 export function verifyNamesOnPage(html, names) {
   const text = clean(String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " ")).toLowerCase();
+  // Both the first and last word of each name must appear (as whole words), not just the surname.
+  const has = (w) => new RegExp(`(^|[^\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(text);
   const missing = names.filter((n) => {
-    const last = n.trim().split(/\s+/).pop().toLowerCase().replace(/[^\p{L}'-]/gu, "");
-    return !last || !new RegExp(`(^|[^\\p{L}])${last.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(text);
+    const parts = n.trim().split(/\s+/).map((w) => w.toLowerCase().replace(/[^\p{L}'-]/gu, "")).filter(Boolean);
+    if (!parts.length) return true;
+    const ends = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+    return !ends.every(has);
   });
   return { ok: missing.length === 0 && names.length > 0, missing };
 }
@@ -264,8 +269,12 @@ export async function loadState(env) {
   return base;
 }
 
+const FETCH_TIMEOUT_MS = 12000;
+
 async function fetchText(url, fetchFn) {
-  const r = await fetchFn(url, { headers: { "user-agent": UA, accept: "text/html,application/json,*/*" }, redirect: "follow" });
+  // Timeout so one hanging source can't delay the KV write for the others.
+  const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT_MS) : undefined;
+  const r = await fetchFn(url, { headers: { "user-agent": UA, accept: "text/html,application/json,*/*" }, redirect: "follow", signal });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
   return r.text();
 }

@@ -121,6 +121,18 @@ test("verifyNamesOnPage finds known names and flags missing ones", () => {
   assert.deepEqual(verifyNamesOnPage(html, ["Mike Dunleavy"]).missing, ["Mike Dunleavy"]);
 });
 
+test("verifyNamesOnPage needs first and last name, not just the surname", () => {
+  const html = "<html>Governor Smith greets Dan Jones</html>";
+  assert.deepEqual(verifyNamesOnPage(html, ["Pat Smith"]).missing, ["Pat Smith"]);
+  assert.equal(verifyNamesOnPage(html, ["Dan Jones"]).ok, true);
+});
+
+test("a Legislature number lower than the stored one is rejected", () => {
+  const v = validateChamber(parseLegislators(page(b.house, { legislature: 33 })), "house", b.house, 34, config);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => /lower than the stored/.test(e)));
+});
+
 // ----- full weekly run with mocked network and KV -----
 const fakeKV = () => {
   const m = new Map();
